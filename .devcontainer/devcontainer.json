@@ -10,7 +10,7 @@
   },
   "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
   "remoteUser": "dev",
-  "postStartCommand": "conan profile detect || true",
+  "postCreateCommand": "conan profile detect --force"
   "customizations": {
     "vscode": {
       "extensions": [
