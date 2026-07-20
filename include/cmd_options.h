@@ -4,9 +4,12 @@
 #include <string>
 #include <unordered_map>
 
+using namespace boost::program_options;
+
 namespace CryptoGuard {
 
 class ProgramOptions {
+    
 public:
     ProgramOptions();
     ~ProgramOptions();
@@ -16,6 +19,8 @@ public:
         DECRYPT,
         CHECKSUM,
     };
+
+    enum class OPTION_TYPE { HELP, INPUT, OUTPUT, COMMAND, PASSWORD };
 
     void Parse(int argc, char *argv[]);
 
@@ -30,6 +35,14 @@ private:
         {"encrypt", ProgramOptions::COMMAND_TYPE::ENCRYPT},
         {"decrypt", ProgramOptions::COMMAND_TYPE::DECRYPT},
         {"checksum", ProgramOptions::COMMAND_TYPE::CHECKSUM},
+
+    };
+    const std::unordered_map<std::string_view, OPTION_TYPE> optionsMapping_ = {
+        {"help", ProgramOptions::OPTION_TYPE::HELP},       
+        {"input", ProgramOptions::OPTION_TYPE::INPUT},
+        {"output", ProgramOptions::OPTION_TYPE::OUTPUT},   
+        {"command", ProgramOptions::OPTION_TYPE::COMMAND},
+        {"password", ProgramOptions::OPTION_TYPE::PASSWORD},
     };
 
     std::string inputFile_;
