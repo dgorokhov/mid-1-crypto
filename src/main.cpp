@@ -33,6 +33,7 @@ AesCipherParams CreateChiperParamsFromPassword(std::string_view password) {
     return params;
 }
 
+/*
 int main(int argc, char *argv[]) {
     try {
         //
@@ -107,5 +108,22 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    return 0;
+}
+*/
+
+int main(int argc, char *argv[]) {
+    
+    try {
+
+        
+    } catch (const boost::program_options::error& err) {
+        std::print(std::cerr,"Parsing error: {}", err.what());
+        return 2;
+    }
+    catch (const std::exception& err) {
+        std::print(std::cerr, "Error: {}\n", err.what());
+        return 1;
+    }
     return 0;
 }
