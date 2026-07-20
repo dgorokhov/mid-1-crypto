@@ -38,11 +38,11 @@ private:
 
     };
     const std::unordered_map<std::string_view, OPTION_TYPE> optionsMapping_ = {
-        {"help", ProgramOptions::OPTION_TYPE::HELP},       
-        {"input", ProgramOptions::OPTION_TYPE::INPUT},
-        {"output", ProgramOptions::OPTION_TYPE::OUTPUT},   
-        {"command", ProgramOptions::OPTION_TYPE::COMMAND},
-        {"password", ProgramOptions::OPTION_TYPE::PASSWORD},
+        {"help,h", ProgramOptions::OPTION_TYPE::HELP},       
+        {"input,i", ProgramOptions::OPTION_TYPE::INPUT},
+        {"output,o", ProgramOptions::OPTION_TYPE::OUTPUT},   
+        {"command,c", ProgramOptions::OPTION_TYPE::COMMAND},
+        {"password,p", ProgramOptions::OPTION_TYPE::PASSWORD},
     };
 
     std::string inputFile_;

@@ -1,3 +1,4 @@
+#include <iostream>
 #include "cmd_options.h"
 #include <boost/program_options/options_description.hpp>
 
@@ -21,18 +22,17 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     namespace po = boost::program_options;
     po::variables_map vm;
 
-    // Шаг 1: Базовый парсинг. Если аргументы синтаксически неверны — сразу падаем
+    //аргументы синтаксически неверны — сразу падаем
     po::store(po::parse_command_line(argc, argv, desc_), vm);
     po::notify(vm);
 
-    // Шаг 2: Проверка флага HELP (самый высокий приоритет)
+    //Проверка флага HELP (самый высокий приоритет)
     if (vm.count("help")) {
-        //std::print(cout<< desc_ << "\n";
-        std::print(desc_);
+        std::cout << desc_ << "\n";
+        //std::print(desc_);
         return; 
     }
 
-    // Шаг 3: Валидация опции COMMAND
     if (!vm.count("command")) {
         throw std::runtime_error("Required option '--command' is missing.");
     }
@@ -41,22 +41,18 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     auto cmdIt = commandMapping_.find(cmdStr);
     
     if (cmdIt == commandMapping_.end()) {
-        throw std::runtime_error("Invalid command value. Expected 'encrypt', 'decrypt', or 'checksum'.");
+        throw std::runtime_error("Invalid command. Expected 'encrypt', 'decrypt', or 'checksum'.");
     }
-    command_ = cmdIt->second; // Безопасно сохраняем распарсенный enum
-
-    // Шаг 4: Валидация опции INPUT (нужна для всех команд)
+    command_ = cmdIt->second;
     if (!vm.count("input")) {
         throw std::runtime_error("Required option '--input' is missing.");
     }
     inputFile_ = vm["input"].as<std::string>();
 
-    // Шаг 5: Проверки, специфичные для шифрования/дешифрования
     if (command_ == COMMAND_TYPE::CHECKSUM) {
-        return; // Для чексуммы вывод и пароль не нужны — досрочно выходим с успехом
+        return; 
     }
 	
-    // Сюда дойдет код ТОЛЬКО для ENCRYPT и DECRYPT. Никаких вложенных 'if'!
     if (!vm.count("output")) {
         throw std::runtime_error("Required option '--output' is missing!");
     }
@@ -66,6 +62,8 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
         throw std::runtime_error("Required option '--password' is missing!");
     }
     password_ = vm["password"].as<std::string>();
-} 
+ 
+}
 
-}  // namespace CryptoGuard
+  // namespace CryptoGuard
+}
