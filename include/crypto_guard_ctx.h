@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <experimental/propagate_const>
+#include <memory>
 
 namespace CryptoGuard {
 
@@ -16,13 +18,16 @@ public:
     CryptoGuardCtx &operator=(CryptoGuardCtx &&) noexcept = default;
 
     // API
-    void EncryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password) {}
-    void DecryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password) {}
+    void EncryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password);
+    void DecryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password);
     std::string CalculateChecksum(std::iostream &inStream) { return "NOT_IMPLEMENTED"; }
 
 private:
     class Impl;
-    Impl *pImpl_;
+    //Impl *pImpl_;
+    std::experimental::propagate_const<std::unique_ptr<Impl>> pImpl_;
 };
 
-}  // namespace CryptoGuard
+} 
+
+
