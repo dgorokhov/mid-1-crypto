@@ -1,50 +1,73 @@
 #include "cmd_options.h"
 #include "crypto_guard_ctx.h"
-#include <algorithm>
 #include <array>
 #include <iostream>
-#include <openssl/evp.h>
+#include <fstream>
 #include <print>
 #include <stdexcept>
 #include <string>
+#include <boost/program_options.hpp>
 
-struct AesCipherParams {
-    static const size_t KEY_SIZE = 32;             // AES-256 key size
-    static const size_t IV_SIZE = 16;              // AES block size (IV length)
-    const EVP_CIPHER *cipher = EVP_aes_256_cbc();  // Cipher algorithm
 
-    int encrypt;                              // 1 for encryption, 0 for decryption
-    std::array<unsigned char, KEY_SIZE> key;  // Encryption key
-    std::array<unsigned char, IV_SIZE> iv;    // Initialization vector
-};
 
-AesCipherParams CreateChiperParamsFromPassword(std::string_view password) {
-    AesCipherParams params;
-    constexpr std::array<unsigned char, 8> salt = {'1', '2', '3', '4', '5', '6', '7', '8'};
+int main(int argc, char *argv[]) {
+    
+    
+    try {
+        using COMMAND_TYPE = CryptoGuard::ProgramOptions::COMMAND_TYPE;
 
-    int result = EVP_BytesToKey(params.cipher, EVP_sha256(), salt.data(),
-                                reinterpret_cast<const unsigned char *>(password.data()), password.size(), 1,
-                                params.key.data(), params.iv.data());
+        CryptoGuard::ProgramOptions options;
+        options.Parse(argc, argv);
+        std::string password{};
+        
+        std::fstream inStream, outStream;
+        inStream.open(options.GetInputFile(),std::ios::binary | std::ios::in);
+        if (options.GetCommand()==COMMAND_TYPE::ENCRYPT || 
+            options.GetCommand()==COMMAND_TYPE::DECRYPT) {
+            outStream.open(options.GetOutputFile(),std::ios::binary | std::ios::out);
+            password=options.GetPassword();
+        }
+        
+        CryptoGuard::CryptoGuardCtx guard;
+        
+        switch (options.GetCommand()) {
+        
+        case COMMAND_TYPE::ENCRYPT:
+            guard.EncryptFile(inStream, outStream, password);
+            std::print("File encoded successfully\n");
+            break;
 
-    if (result == 0) {
-        throw std::runtime_error{"Failed to create a key from password"};
+        case COMMAND_TYPE::DECRYPT:
+            guard.DecryptFile(inStream, outStream, password);    
+            std::print("File decoded successfully\n");
+            break;
+
+        case COMMAND_TYPE::CHECKSUM:
+            auto checksum=guard.CheckSum(inStream);
+            std::print("Checksum: {}\n", "CHECKSUM_NOT_IMPLEMENTED");
+            break;
+
+        default:
+            throw std::runtime_error{"Unsupported command!"};
+        }
+
+    } catch (const boost::program_options::error& err) {
+        std::print(std::cerr,"Parsing error: {}", err.what());
+        return 2;
+    } catch (const std::exception& err) {
+        std::print(std::cerr, "Error: {}\n", err.what());
+        return 1;
     }
-
-    return params;
+    return 0;
 }
 
-/*
-int main(int argc, char *argv[]) {
-    try {
-        //
-        // OpenSSL пример использования:
-        //
+      /*
         std::string input = "01234567890123456789";
         std::string output;
 
-        OpenSSL_add_all_algorithms();
+        OpenSSL_add_all_algorithms();`
 
-        auto params = CreateChiperParamsFromPassword("12341234");
+        auto params = CreateCipherParamsFromPassword("12341234");
         params.encrypt = 1;
         auto *ctx = EVP_CIPHER_CTX_new();
 
@@ -110,20 +133,5 @@ int main(int argc, char *argv[]) {
 
     return 0;
 }
+
 */
-
-int main(int argc, char *argv[]) {
-    
-    try {
-
-        
-    } catch (const boost::program_options::error& err) {
-        std::print(std::cerr,"Parsing error: {}", err.what());
-        return 2;
-    }
-    catch (const std::exception& err) {
-        std::print(std::cerr, "Error: {}\n", err.what());
-        return 1;
-    }
-    return 0;
-}
