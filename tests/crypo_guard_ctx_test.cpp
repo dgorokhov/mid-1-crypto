@@ -1,82 +1,220 @@
-#include "cmd_options.h"
 #include <gtest/gtest.h>
+#include <crypto_guard_ctx.h>
+#include <sstream>
+#include <string>
 
-class ProgramOptionsTest : public ::testing::Test {
-protected:
-    CryptoGuard::ProgramOptions options;
-      void ExecuteParse(const std::vector<std::string>& args) {
-        std::vector<char*> argv;
-        argv.reserve(args.size());
-        
-        for (const auto& arg : args) {
-            argv.push_back(const_cast<char*>(arg.data()));
-        }
+////////////////////////////////////////////////////////////////////////////
+///TESTING Crypto Guard
+////////////////////////////////////////////////////////////////////////////
 
-        options.Parse(static_cast<int>(argv.size()), argv.data());
-    }
-};
+//EncryptTest, 
+TEST(EncryptTest, EmptyStream) {
+    // 1. Готовим исходные данные и пароль
+    // echo -n "" | openssl enc -aes-256-cbc -S 3132333435363738 -k 'M_ysword123' -pbkdf2 | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
+    std::string password = "M_ysword123";
+    std::string plainText = ""; // Исходный текст
 
-//TEST(TestComponentName, SimpleCheck) { 
-TEST_F(ProgramOptionsTest, testEncrypt) {
-    ExecuteParse({"./CryptoGuard", "-i", "input.txt", "-c", "encrypt", "--output", 
-        "outfile.txt", "--password","ksd67l_df8@SDss"});
-    EXPECT_EQ(options.GetInputFile(), "input.txt");
-    EXPECT_EQ(options.GetOutputFile(), "outfile.txt");
-    EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::ENCRYPT);
-    EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
-};
-TEST_F(ProgramOptionsTest, testDecrypt) {
-    ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt", "-c", "decrypt", "--output", 
-        "outfile.txt","--password","ksd67l_df8@SDss"});
-    EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
-    EXPECT_EQ(options.GetOutputFile(), "outfile.txt");
-    EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::DECRYPT);
-    EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
-};
-TEST_F(ProgramOptionsTest, testChecksum) {
-    ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt", "-c", "checksum"});
-    EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
-    EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::CHECKSUM);
-};
-/*
-TEST_F(ProgramOptionsTest, testInpOutpfiles) {
-    ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt","--output", 
-        "outfile.txt", "--command", "encrypt", "password","ksd67l_df8@SDss"});
-    EXPECT_EQ(options.GetOutputFile(), "outfile.txt");
-    EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
-    EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
-    EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::ENCRYPT);
-};
-*/
-TEST_F(ProgramOptionsTest, testHelp) {
+    // 2. Создаем потоки как полноценные std::iostream объекты
+    // Буфер ввода инициализируем исходным текстом
+    std::stringstream fileIn(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    // Буфер вывода для зашифрованных данных
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
 
-    std::stringstream buffer;                  // Переменная, куда запишется вывод
-    std::streambuf* oldCout = std::cout.rdbuf(); // Сохраняем указатель на реальный экран
-    std::cout.rdbuf(buffer.rdbuf());            // Перенаправляем std::cout в наш буфер
-    // 3. Вызываем тестируемый метод (теперь std::cout пишет в buffer)
-    ExecuteParse({"./CryptoGuard", "--help"});
-    // 4. ВОЗВРАЩАЕМ ВСЁ КАК БЫЛО (Обязательно! Иначе GTest не сможет печатать отчеты)
-    std::cout.rdbuf(oldCout);
-    // 5. ПРОВЕРКА: Получаем строку и ищем в ней ключевые слова справки
-    std::string output = buffer.str();
-    EXPECT_FALSE(output.empty());
-    EXPECT_NE(output.find("--command"), std::string::npos);
-    EXPECT_NE(output.find("--input"), std::string::npos);
-};
-
-//Exceptions
-
-TEST_F(ProgramOptionsTest, testExcept1) {
-    EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--incct", "inputfile.txt","--output", 
-        "outfile.txt", "--command", "encrypt", "password","ksd67l_df8@SDss"}),
-        boost::program_options::error);
+    // Ожидаемый эталонный массив байт (сгенерированный OpenSSL AES-256-CBC с солью/дополнением)
+    // Вставьте сюда байты, которые выдаст ваша рабочая функция или консольный OpenSSL
+    std::vector<uint8_t> expectedBytes = {
+        0x6F, 0xC2, 0x8F, 0x59, 0x9B, 0xC3, 0x19, 0x5D,
+        0x33, 0x22, 0xF1, 0x50, 0xE6, 0x1F, 0x8D, 0x30
     };
 
-TEST_F(ProgramOptionsTest, testExcept2) {    
-    EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt","--input", 
-        "outfile.txt", "--command", "encrypt", "password"}),
-        boost::program_options::error);
-};
-    
+    CryptoGuard::CryptoGuardCtx guard;
+
+    // 3. Вызываем шифрование (передаем stringstream в качестве std::iostream&)
+    guard.EncryptFile(fileIn, fileOut, password);
+
+    // Извлекаем получившиеся байты из потока для сравнения
+    std::string outStr = fileOut.str();
+    std::vector<uint8_t> actualBytes(outStr.begin(), outStr.end());
+
+    // Сверяем массивы байт напрямую. Если структура шифрования нарушена — тест упадет.
+    ASSERT_EQ(actualBytes.size(), expectedBytes.size());
+    for (size_t i = 0; i < actualBytes.size(); ++i) {
+        EXPECT_EQ(actualBytes[i], expectedBytes[i]) << "Различие в байте на позиции " << i;
+    }
+}
+
+TEST(EncryptTest, LessThan16Stream) {
+    // echo -n "string1" | openssl enc -aes-256-cbc -S 3132333435363738 -k 'M_ysword123' -pbkdf2 | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
+    std::string password = "M_ysword123";
+    std::string plainText = "string1"; // Исходный текст
+    std::stringstream fileIn(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+    std::vector<uint8_t> expectedBytes = {
+        0x4A, 0xEE, 0xAD, 0x7C, 0xBC, 0x9B, 0xA7, 0x84,
+        0x4B, 0x70, 0xBD, 0xA8, 0xB4, 0xB0, 0x77, 0x07        
+    };
+
+    CryptoGuard::CryptoGuardCtx guard;
+    guard.EncryptFile(fileIn, fileOut, password);
+    std::string outStr = fileOut.str();
+    std::vector<uint8_t> actualBytes(outStr.begin(), outStr.end());
+    ASSERT_EQ(actualBytes.size(), expectedBytes.size());
+    for (size_t i = 0; i < actualBytes.size(); ++i) {
+        EXPECT_EQ(actualBytes[i], expectedBytes[i]) << "Различие в байте на позиции " << i;
+    }
+}
+
+TEST(EncryptTest, LongStream) {
+    //echo -n "РУсскиеНЕ_сдаютсяO~@@#'(AABdfklkelmskleslkemfe)M" | openssl enc -aes-256-cbc -S 3132333435363738
+    //  -k 'M_ysword123'  | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
+    std::string password = "M_ysword123";
+    std::string plainText =  "РУсскиеНЕ_сдаютсяO~@@#'(AABdfklkelmskleslkemfe)M"; 
+    std::stringstream fileIn(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+    std::vector<uint8_t> expectedBytes = {
+    0x9F, 0x22, 0xDE, 0xB4, 0x68, 0xFD, 0xFD, 0x53,
+    0xD2, 0x41, 0x78, 0xCA, 0x97, 0xF8, 0xF0, 0x45,
+    0xCA, 0xB6, 0x46, 0x3D, 0x16, 0x3E, 0xC3, 0x71,
+    0xCD, 0x91, 0x98, 0x89, 0x37, 0x4B, 0x65, 0x26,
+    0xBF, 0x29, 0x21, 0xD7, 0xCE, 0x9A, 0x92, 0xD6,
+    0x34, 0x45, 0x4C, 0x76, 0x4B, 0xEE, 0x48, 0x74, 
+    0xD0, 0xEE, 0x53, 0x9D, 0x61, 0x94, 0xD2, 0x65,
+    0x9E, 0x4E, 0x0A, 0x1C, 0xA9, 0x18, 0x80, 0xCB,
+    0x02, 0x43, 0xA9, 0xC3, 0xA2, 0xE3, 0x0D, 0x5A,
+    0x70, 0x08, 0xCD, 0x9F, 0x4D, 0x74, 0x9B, 0x7F
+    };
+
+    CryptoGuard::CryptoGuardCtx guard;
+    guard.EncryptFile(fileIn, fileOut, password);
+    std::string outStr = fileOut.str();
+    std::vector<uint8_t> actualBytes(outStr.begin(), outStr.end());
+    ASSERT_EQ(actualBytes.size(), expectedBytes.size());
+    for (size_t i = 0; i < actualBytes.size(); ++i) {
+        EXPECT_EQ(actualBytes[i], expectedBytes[i]) << "Различие в байте на позиции " << i;
+    }
+}
 
 
+
+///////////////
+TEST(DecryptTest, Less16Stream) {
+    // Входные параметры для теста
+    std::string password = "M_ysword123";
+    std::string expectedPlainText = "string1"; // Ожидаемый результат дешифрования
+
+    // Исходные зашифрованные байты, которые выдает ваша C++ программа (с учетом разворота пар)
+    std::vector<uint8_t> encryptedBytes = {
+        0x4A, 0xEE, 0xAD, 0x7C, 0xBC, 0x9B, 0xA7, 0x84,
+        0x4B, 0x70, 0xBD, 0xA8, 0xB4, 0xB0, 0x77, 0x07        
+    };
+
+    // 1. Создаем потоки в памяти
+    std::stringstream fileIn(std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+
+    // 2. Наполняем входной поток сырыми зашифрованными байтами
+    fileIn.write(reinterpret_cast<const char*>(encryptedBytes.data()), encryptedBytes.size());
+    // Обязательно сбрасываем курсор чтения в начало потока, чтобы метод DecryptFile читал с нуля
+    fileIn.seekg(0, std::ios::beg);
+
+    // 3. Вызываем исключительно метод дешифрования
+    CryptoGuard::CryptoGuardCtx guard;
+    guard.DecryptFile(fileIn, fileOut, password);
+
+    // 4. Достаем расшифрованный текст из выходного потока
+    std::string actualPlainText = fileOut.str();
+
+    // 5. Проверяем, что текст совпал с исходным "string1"
+    EXPECT_EQ(actualPlainText, expectedPlainText);
+}
+
+
+TEST(DecryptTest, LastBlockCorruptedThrows) {
+    std::string password = "M_ysword123";
+
+    // Исходный валидный шифротекст программы
+    std::vector<uint8_t> corruptedBytes = {
+    0x9F, 0x22, 0xDE, 0xB4, 0x68, 0xFD, 0xFD, 0x53,
+    0xD2, 0x41, 0x78, 0xCA, 0x97, 0xF8, 0xF0, 0x45,
+    0xCA, 0xB6, 0x46, 0x3D, 0x16, 0x3E, 0xC3, 0x71,
+    0xCD, 0x91, 0x98, 0x89, 0x37, 0x4B, 0x65, 0x26,
+    0xBF, 0x29, 0x21, 0xD7, 0xCE, 0x9A, 0x92, 0xD6,
+    0x34, 0x45, 0x4C, 0x76, 0x4B, 0xEE, 0x48, 0x74, 
+    0xD0, 0xEE, 0x53, 0x9D, 0x61, 0x94, 0xD2, 0x65,
+    0x9E, 0x4E, 0x0A, 0x1C, 0xA9, 0x18, 0x80, 0xCB,
+    0x02, 0x43, 0xA9, 0xC3, 0xA2, 0xE3, 0x0D, 0x5A,
+    0x70, 0x08, 0xCD, 0x9F, 0x4D, 0x74, 0x9B, 0x7F
+    };
+
+    // НАМЕРЕННО ПОРТИМ ДАННЫЕ в последнем блоке:
+    corruptedBytes[73] = 0xd1; 
+
+    std::stringstream fileIn(std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+
+    fileIn.write(reinterpret_cast<const char*>(corruptedBytes.data()), corruptedBytes.size());
+    fileIn.seekg(0, std::ios::beg);
+
+    CryptoGuard::CryptoGuardCtx guard;
+
+    // Проверяем, что метод выбрасывает std::runtime_error при повреждении структуры файла
+    EXPECT_THROW({
+                    guard.DecryptFile(fileIn, fileOut, password);
+                 }, std::runtime_error);
+}
+
+TEST(DecryptTest, LastBlockShorterThrows) {
+    std::string password = "M_ysword123";
+
+    // Исходный валидный шифротекст программы
+    std::vector<uint8_t> corruptedBytes = {
+    0x9F, 0x22, 0xDE, 0xB4, 0x68, 0xFD, 0xFD, 0x53,
+    0xD2, 0x41, 0x78, 0xCA, 0x97, 0xF8, 0xF0, 0x45,
+    0xCA, 0xB6, 0x46, 0x3D, 0x16, 0x3E, 0xC3, 0x71,
+    0xCD, 0x91, 0x98, 0x89, 0x37, 0x4B, 0x65, 0x26,
+    0xBF, 0x29, 0x21, 0xD7, 0xCE, 0x9A, 0x92, 0xD6,
+    0x34, 0x45, 0x4C, 0x76, 0x4B, 0xEE, 0x48, 0x74, 
+    0xD0, 0xEE, 0x53, 0x9D, 0x61, 0x94, 0xD2, 0x65,
+    0x9E, 0x4E, 0x0A, 0x1C, 0xA9, 0x18, 0x80, 0xCB,
+    0x02, 0x43, 0xA9, 0xC3
+    };
+
+    // НАМЕРЕННО ПОРТИМ ДАННЫЕ в последнем блоке: последний блок неполный
+
+
+    std::stringstream fileIn(std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+
+    fileIn.write(reinterpret_cast<const char*>(corruptedBytes.data()), corruptedBytes.size());
+    fileIn.seekg(0, std::ios::beg);
+
+    CryptoGuard::CryptoGuardCtx guard;
+
+    // Проверяем, что метод выбрасывает std::runtime_error при повреждении структуры файла
+    EXPECT_THROW({
+                    guard.DecryptFile(fileIn, fileOut, password);
+                 }, std::runtime_error);
+}
+
+TEST(DecryptTest, WrongPasswordThrows) {
+
+    //ЗАВЕДОМО НЕВЕРНЫЙ пароль
+    std::string wrongPassword = "erwew33";
+    std::vector<uint8_t> validCipherBytes = {
+        0x4A, 0xEE, 0xAD, 0x7C, 0xBC, 0x9B, 0xA7, 0x84,
+        0x4B, 0x70, 0xBD, 0xA8, 0xB4, 0xB0, 0x77, 0x07        
+    };
+
+    std::stringstream fileIn(std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+
+    fileIn.write(reinterpret_cast<const char*>(validCipherBytes.data()), validCipherBytes.size());
+    fileIn.seekg(0, std::ios::beg);
+
+    CryptoGuard::CryptoGuardCtx guard;
+
+    // Проверяем, что метод выбрасывает std::runtime_error из-за несовпадения ключей/пароля
+    EXPECT_THROW({
+        guard.DecryptFile(fileIn, fileOut, wrongPassword);
+    }, std::runtime_error);
+}

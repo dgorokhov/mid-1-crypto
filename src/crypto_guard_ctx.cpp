@@ -27,27 +27,13 @@ namespace CryptoGuard {
 // namespace CryptoGuard
 class CryptoGuard::CryptoGuardCtx::Impl {
    
-public:
-     Impl(std::iostream &inStream, std::iostream &outStream, const std::string &password, int encrypt) 
-        : inStream_(inStream), outStream_(outStream), password_(password) {
-        CreateCipherParamsFromPassword(password);
-        params_.encrypt = encrypt;
-    }
-    void EncryptFile() {
-
-
-    }
-    void DecryptFile() {
-
-
-    }
-
 private:
     std::iostream &inStream_;
     std::iostream &outStream_;
     std::string password_;
     AesCipherParams params_;
     Sha256Params shaparams_;
+
 
 void CreateCipherParamsFromPassword(const std::string &password) {
 
@@ -62,24 +48,31 @@ void CreateCipherParamsFromPassword(const std::string &password) {
         throw std::runtime_error{"Failed to create a key from password"};
     }
 }
+public:
+     Impl(std::iostream &inStream, std::iostream &outStream, const std::string &password, int encrypt) 
+        : inStream_(inStream), outStream_(outStream), password_(password) {
+        CreateCipherParamsFromPassword(password);
+        params_.encrypt = encrypt;
+        OpenSSL_add_all_algorithms();
+    }
+    ~Impl(){ EVP_cleanup();}
 
 //проедура полагает что потоки открыты.
-void ProcessStream(std::iostream& inStream, std::iostream& outStream, std::string& password) {
+void ProcessStream() {
 
     constexpr size_t BUFFER_SIZE=1024*64;
 
     std::vector<unsigned char> outBuf(BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH);
     std::vector<unsigned char> inBuf(BUFFER_SIZE);
     int outLen;
-        
-        if (!inStream.good()) 
+     
+        if (!inStream_.good()) 
             throw std::runtime_error("Input stream is in a bad state.");
         
-        if (!outStream.good()) 
+        if (!outStream_.good()) 
             throw std::runtime_error("Output stream is in a bad state.");
     
-        OpenSSL_add_all_algorithms();
-        
+              
         auto ctx = std::unique_ptr
             <EVP_CIPHER_CTX, decltype([](EVP_CIPHER_CTX* p){ EVP_CIPHER_CTX_free(p); })>
             (EVP_CIPHER_CTX_new());
@@ -91,8 +84,8 @@ void ProcessStream(std::iostream& inStream, std::iostream& outStream, std::strin
 
     // ... настройка контекста OpenSSL ...
     // 2. Основной цикл обработки
-    while (inStream.read(reinterpret_cast<char*>(inBuf.data()), BUFFER_SIZE) || inStream.gcount() > 0) {
-        std::streamsize bytesRead = inStream.gcount();
+    while (inStream_.read(reinterpret_cast<char*>(inBuf.data()), BUFFER_SIZE) || inStream_.gcount() > 0) {
+        std::streamsize bytesRead = inStream_.gcount();
 
         if (EVP_CipherUpdate(ctx.get(), outBuf.data(), &outLen, 
                             inBuf.data(), static_cast<int>(bytesRead)) != 1) 
@@ -101,35 +94,35 @@ void ProcessStream(std::iostream& inStream, std::iostream& outStream, std::strin
         }
 
         if (outLen > 0) {
-            outStream.write(reinterpret_cast<const char*>(outBuf.data()), outLen);
+            outStream_.write(reinterpret_cast<const char*>(outBuf.data()), outLen);
             
             // write erorСРАЗУ ПРОВЕРЯЕМ ЗАПИСЬ: А вдруг на флешке кончилось место прямо сейчас?
-            if (!outStream) {
+            if (!outStream_) {
                 throw std::runtime_error("Write error.");
             }
         }
     }
     // 3. ПРОВЕРКА ПОСЛЕ ЦИКЛА: Почему мы вышли из while?
-    // Если мы вышли из-за конца файла — inStream.eof() будет true (это норма).
+    // Если мы вышли из-за конца файла — inStream_.eof() будет true (это норма).
     // Но если флешку выдернули — выставится badbit или failbit БЕЗ флага eof.
-    if (inStream.bad() || (inStream.fail() && !inStream.eof())) {
+    if (inStream_.bad() || (inStream_.fail() && !inStream_.eof())) {
         throw std::runtime_error("Read error in process! Input media was disconnected or corrupted.");
     }
 
     // 4. Только если всё честно дочиталось, делаем финализацию
     if (EVP_CipherFinal_ex(ctx.get(), outBuf.data(), &outLen) != 1) {
-        throw std::runtime_error("OpenSSL cipher finalization failed.");
+        throw std::runtime_error("Password is wrong or/and decrypted file is damaged.");
     }
 
     if (outLen > 0) {
-        outStream.write(reinterpret_cast<const char*>(outBuf.data()), outLen);
+        outStream_.write(reinterpret_cast<const char*>(outBuf.data()), outLen);
     }
 }
 
-std::string GetChecksum(std::iostream& inStream) {
+std::string GetChecksum() {
     
-    if (!inStream) 
-       throw std::runtime_error("Input stream is bad state.");
+    if (!inStream_) 
+       throw std::runtime_error("Input stream is in bad state.");
     
     // 2. Инициализируем УМНЫЙ УКАЗАТЕЛЬ для контекста хэширования OpenSSL
     std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(
@@ -141,17 +134,15 @@ std::string GetChecksum(std::iostream& inStream) {
         throw std::runtime_error("OpenSSL MD context init error.");
     }
 
-    // 3. Стартуем хэширование
     if (EVP_DigestInit_ex(ctx.get(), shaparams_.md, nullptr) != 1) {
         throw std::runtime_error("OpenSSL digest initialization failed.");
     }
 
-    // 4. Потоковый цикл чтения файла байтами (чанками по 4 КБ)
     constexpr size_t BUFFER_SIZE = 4096;
     std::vector<unsigned char> buffer(BUFFER_SIZE);
 
-    while (inStream.read(reinterpret_cast<char*>(buffer.data()), BUFFER_SIZE) || inStream.gcount() > 0) {
-        std::streamsize bytesRead = inStream.gcount();
+    while (inStream_.read(reinterpret_cast<char*>(buffer.data()), BUFFER_SIZE) || inStream_.gcount() > 0) {
+        std::streamsize bytesRead = inStream_.gcount();
 
         // Скармливаем очередную порцию байт в хэш-машину
         if (EVP_DigestUpdate(ctx.get(), buffer.data(), static_cast<int>(bytesRead)) != 1) {
@@ -160,7 +151,7 @@ std::string GetChecksum(std::iostream& inStream) {
     }
 
     // 5. Проверяем, не выдернули ли флешку посреди чтения
-    if (inStream.bad() || (inStream.fail() && !inStream.eof())) {
+    if (inStream_.bad() || (inStream_.fail() && !inStream_.eof())) {
         throw std::runtime_error("Read error during checksum calculation.");
     }
 
@@ -183,16 +174,23 @@ return hexHash;
 };
 
 
-
-
-
 ////////////////////////////////////////////////////////////////////////
-void CryptoGuard::CryptoGuardCtx::EncryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password) {
-    pImpl_.get()->EncryptFile();
+CryptoGuardCtx::CryptoGuardCtx() : pImpl_(nullptr) {}
+CryptoGuardCtx::~CryptoGuardCtx() = default;
+CryptoGuardCtx::CryptoGuardCtx(CryptoGuardCtx &&) noexcept = default;
+CryptoGuardCtx &CryptoGuardCtx::operator=(CryptoGuardCtx &&) noexcept = default;
+
+void CryptoGuard::CryptoGuardCtx::EncryptFile(std::iostream &inStream, std::iostream &outStream, std::string password) {
+   
+    pImpl_=std::make_unique<Impl>(inStream, outStream, password, 1);
+    pImpl_.get()->ProcessStream();
+
 }
 
-void CryptoGuard::CryptoGuardCtx::DecryptFile(std::iostream &inStream, std::iostream &outStream, std::string_view password) {
-    pImpl_.get()->DecryptFile();
+void CryptoGuard::CryptoGuardCtx::DecryptFile(std::iostream &inStream, std::iostream &outStream, std::string password) {
+
+    pImpl_=std::make_unique<Impl>(inStream, outStream, password, 0);
+    pImpl_.get()->ProcessStream();
 
 }
 
