@@ -20,6 +20,7 @@ protected:
 };
 
 //TEST(TestComponentName, SimpleCheck) { 
+// 1
 TEST_F(ProgramOptionsTest, testEncrypt) {
     ExecuteParse({"./CryptoGuard", "-i", "input.txt", "-c", "encrypt", "--output", 
         "outfile.txt", "--password","ksd67l_df8@SDss"});
@@ -28,6 +29,7 @@ TEST_F(ProgramOptionsTest, testEncrypt) {
     EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::ENCRYPT);
     EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
 };
+// 2
 TEST_F(ProgramOptionsTest, testDecrypt) {
     ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt", "-c", "decrypt", "--output", 
         "outfile.txt","--password","ksd67l_df8@SDss"});
@@ -36,6 +38,7 @@ TEST_F(ProgramOptionsTest, testDecrypt) {
     EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::DECRYPT);
     EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
 };
+// 3
 TEST_F(ProgramOptionsTest, testChecksum) {
     ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt", "-c", "checksum"});
     EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
@@ -51,6 +54,7 @@ TEST_F(ProgramOptionsTest, testInpOutpfiles) {
     EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::ENCRYPT);
 };
 */
+// 4
 TEST_F(ProgramOptionsTest, testHelp) {
 
     std::stringstream buffer;                  // Переменная, куда запишется вывод
@@ -68,13 +72,13 @@ TEST_F(ProgramOptionsTest, testHelp) {
 };
 
 //Exceptions
-
+// 5
 TEST_F(ProgramOptionsTest, testExcept1) {
     EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--incct", "inputfile.txt","--output", 
         "outfile.txt", "--command", "encrypt", "password","ksd67l_df8@SDss"}),
         boost::program_options::error);
     };
-
+// 6
 TEST_F(ProgramOptionsTest, testExcept2) {    
     EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt","--input", 
         "outfile.txt", "--command", "encrypt", "password"}),

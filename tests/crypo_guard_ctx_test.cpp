@@ -7,7 +7,10 @@
 ///TESTING Crypto Guard
 ////////////////////////////////////////////////////////////////////////////
 
-//EncryptTest, 
+///////////////////////////////////////////////////////////////////////////
+///EncryptTest
+///////////////////////////////////////////////////////////////////////////
+// 1
 TEST(EncryptTest, EmptyStream) {
     // 1. Готовим исходные данные и пароль
     // echo -n "" | openssl enc -aes-256-cbc -S 3132333435363738 -k 'M_ysword123' -pbkdf2 | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
@@ -42,7 +45,7 @@ TEST(EncryptTest, EmptyStream) {
         EXPECT_EQ(actualBytes[i], expectedBytes[i]) << "Различие в байте на позиции " << i;
     }
 }
-
+// 2
 TEST(EncryptTest, LessThan16Stream) {
     // echo -n "string1" | openssl enc -aes-256-cbc -S 3132333435363738 -k 'M_ysword123' -pbkdf2 | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
     std::string password = "M_ysword123";
@@ -64,6 +67,7 @@ TEST(EncryptTest, LessThan16Stream) {
     }
 }
 
+//3
 TEST(EncryptTest, LongStream) {
     //echo -n "РУсскиеНЕ_сдаютсяO~@@#'(AABdfklkelmskleslkemfe)M" | openssl enc -aes-256-cbc -S 3132333435363738
     //  -k 'M_ysword123'  | hexdump -v -e '/1 "0x%02X, "'  | sed 's/, $//'
@@ -94,9 +98,32 @@ TEST(EncryptTest, LongStream) {
     }
 }
 
+//4
+TEST(EncryptTest, ReadErrorThrows) {
+    std::string password = "M_ysword123";
+    std::string plainText = "string1"; // Исходный текст для шифрования
+
+    std::stringstream fileIn(std::ios::binary | std::ios::in | std::ios::out);
+    std::stringstream fileOut(std::ios::binary | std::ios::in | std::ios::out);
+
+    fileIn << plainText;
+    fileIn.seekg(0, std::ios::beg);
+
+    // диск "отвалился"
+    fileIn.setstate(std::ios::badbit);
+
+    CryptoGuard::CryptoGuardCtx guard;
+
+    EXPECT_THROW({
+        guard.EncryptFile(fileIn, fileOut, password);
+    }, std::runtime_error);
+}
 
 
-///////////////
+///////////////////////////////////////////////////////////////////////////
+///DecryptTest
+///////////////////////////////////////////////////////////////////////////
+// 1
 TEST(DecryptTest, Less16Stream) {
     // Входные параметры для теста
     std::string password = "M_ysword123";
@@ -128,7 +155,7 @@ TEST(DecryptTest, Less16Stream) {
     EXPECT_EQ(actualPlainText, expectedPlainText);
 }
 
-
+// 2
 TEST(DecryptTest, LastBlockCorruptedThrows) {
     std::string password = "M_ysword123";
 
@@ -163,6 +190,7 @@ TEST(DecryptTest, LastBlockCorruptedThrows) {
                  }, std::runtime_error);
 }
 
+// 3
 TEST(DecryptTest, LastBlockShorterThrows) {
     std::string password = "M_ysword123";
 
@@ -196,6 +224,7 @@ TEST(DecryptTest, LastBlockShorterThrows) {
                  }, std::runtime_error);
 }
 
+// 4
 TEST(DecryptTest, WrongPasswordThrows) {
 
     //ЗАВЕДОМО НЕВЕРНЫЙ пароль
