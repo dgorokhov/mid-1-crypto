@@ -18,7 +18,6 @@ ProgramOptions::~ProgramOptions() = default;
 
 void ProgramOptions::Parse(int argc, char *argv[]) {
 
- // Используем алиас локально, чтобы не загрязнять заголовочный файл
     namespace po = boost::program_options;
     po::variables_map vm;
 
@@ -41,8 +40,9 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     auto cmdIt = commandMapping_.find(cmdStr);
     
     if (cmdIt == commandMapping_.end()) {
-        throw std::runtime_error("Invalid command. Expected 'encrypt', 'decrypt', or 'checksum'.");
+        throw std::runtime_error("Command 'encrypt', 'decrypt', or 'checksum' is missing.");
     }
+    
     command_ = cmdIt->second;
     if (!vm.count("input")) {
         throw std::runtime_error("Required option '--input' is missing.");

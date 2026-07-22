@@ -16,10 +16,13 @@ int main(int argc, char *argv[]) {
     try {
         using COMMAND_TYPE = CryptoGuard::ProgramOptions::COMMAND_TYPE;
 
+        //Parsing params
         CryptoGuard::ProgramOptions options;
         options.Parse(argc, argv);
-        std::string password{};
+        std::string password{}; //non empty 
+        std::string checksum{};
         
+        //if OK, then get resources
         std::fstream inStream, outStream;
         inStream.open(options.GetInputFile(),std::ios::binary | std::ios::in);
         if (options.GetCommand()==COMMAND_TYPE::ENCRYPT || 
@@ -43,8 +46,8 @@ int main(int argc, char *argv[]) {
             break;
 
         case COMMAND_TYPE::CHECKSUM:
-            auto checksum=guard.CheckSum(inStream);
-            std::print("Checksum: {}\n", "CHECKSUM_NOT_IMPLEMENTED");
+            checksum=guard.CalculateChecksum(inStream);
+            std::print("Checksum: {}\n", checksum);
             break;
 
         default:
