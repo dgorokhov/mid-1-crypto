@@ -20,7 +20,7 @@ public:
     // API
     void EncryptFile(std::iostream &inStream, std::iostream &outStream, std::string password);
     void DecryptFile(std::iostream &inStream, std::iostream &outStream, std::string password);
-    std::string CalculateChecksum(std::iostream &inStream) { return "NOT_IMPLEMENTED"; }
+    std::string CalculateChecksum(std::iostream &inStream);
 
 private:
     class Impl;

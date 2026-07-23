@@ -133,7 +133,7 @@ std::string GetChecksum(std::iostream &inStream) {
          (EVP_MD_CTX_new());
 
     if (!ctx) {
-        throw std::runtime_error("OpenSSL MD context init error.");
+        throw std::runtime_error("OpenSSL context initialization error.");
     }
 
     if (EVP_DigestInit_ex(ctx.get(), shaparams_.md, nullptr) != 1) {
@@ -158,7 +158,7 @@ std::string GetChecksum(std::iostream &inStream) {
 
     std::string hexHash;
     hexHash.reserve(64); // Хэш SHA-256 всегда =64 симв
-    for (size_t i = 0; i < shaparams_.DIGEST_SIZE; ++i) {
+        for (size_t i = 0; i < shaparams_.DIGEST_SIZE; ++i) {
         hexHash += std::format("{:02x}", shaparams_.hash[i]);
     };
     
@@ -187,6 +187,12 @@ void CryptoGuard::CryptoGuardCtx::DecryptFile(std::iostream &inStream, std::iost
 
     pImpl_.get()->ProcessStream(inStream, outStream, password, 0);
 
+}
+
+std::string CryptoGuard::CryptoGuardCtx::CalculateChecksum(std::iostream &inStream) {
+
+    std::string result = pImpl_.get()->GetChecksum(inStream);
+    return result ;
 }
 
 }  // namespace CryptoGuard

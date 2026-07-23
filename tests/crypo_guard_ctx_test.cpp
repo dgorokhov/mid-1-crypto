@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <crypto_guard_ctx.h>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 ////////////////////////////////////////////////////////////////////////////
@@ -246,4 +247,46 @@ TEST(DecryptTest, WrongPasswordThrows) {
     EXPECT_THROW({
         guard.DecryptFile(fileIn, fileOut, wrongPassword);
     }, std::runtime_error);
+}
+
+
+///////////////////////////////////////////////////////////////////////////
+///Checksum
+///////////////////////////////////////////////////////////////////////////
+//1
+TEST(ChecksumTest, EmptyStream) {
+    //echo -n "string1" | openssl dgst -sha256  | hexdump -v -e '/1 "0x%02X, "' | sed 's/, $//'   
+    std::string plainText = ""; // Исходный текст
+    std::stringstream fileIn(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    CryptoGuard::CryptoGuardCtx guard;
+    std::string expected {"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"};
+    std::string checksum = guard.CalculateChecksum(fileIn);
+    EXPECT_EQ(expected,checksum);
+  
+}
+
+// 2
+TEST(ChecksumTest, String1Stream) {
+    //echo -n "string1" | openssl dgst -sha256  | hexdump -v -e '/1 "0x%02X, "' | sed 's/, $//'   
+    std::string plainText = "string1"; // Исходный текст
+    std::stringstream fileIn(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    CryptoGuard::CryptoGuardCtx guard;
+    std::string expected {"93fedde43203e0a76172135221b8636313635d7afff96a490ae9066330505d47"};
+    std::string checksum = guard.CalculateChecksum(fileIn);
+    EXPECT_EQ(expected,checksum);
+   
+}   
+
+// 3
+TEST(ChecksumTest, ClosedInStreamThrows) {
+    //echo -n "string1" | openssl dgst -sha256  | hexdump -v -e '/1 "0x%02X, "' | sed 's/, $//'   
+    std::string plainText = "string1"; // Исходный текст
+    std::stringstream fileIn; //(plainText, std::ios::binary | std::ios::in | std::ios::out);
+    // диск "отвалился"
+    fileIn.setstate(std::ios::badbit);
+    CryptoGuard::CryptoGuardCtx guard;
+    //std::string expected {"93fedde43203e0a76172135221b8636313635d7afff96a490ae9066330505d47"};
+    EXPECT_THROW(guard.CalculateChecksum(fileIn), std::runtime_error);
+
+   
 }
