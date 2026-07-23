@@ -10,6 +10,7 @@ class CryptoGuardConan(ConanFile):
     settings = "os", "compiler", "build_type", "arch"
     
     def requirements(self):
+        self.requires("jemalloc/5.3.0")
         self.requires("openssl/3.1.1")
         self.requires("boost/1.83.0")
         self.requires("gtest/1.13.0")
