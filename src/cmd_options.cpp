@@ -4,19 +4,21 @@
 
 namespace CryptoGuard {
 
-ProgramOptions::ProgramOptions() : desc_("Allowed options") {
+ProgramOptions::ProgramOptions() : desc_("Allowed options:") {
 
     desc_.add_options()
         ("help,h", "Lists available options.")
-        ("command,c", boost::program_options::value<std::string>(),"Action type: encrypt|decrypt|checksum.")
-        ("input,i", boost::program_options::value<std::string>(), "Input file name to be processed.")
-        ("output,o", boost::program_options::value<std::string>(), "Output file name for results.")
-        ("password,p", boost::program_options::value<std::string>(), "Password for encryption/decryption.");
+        ("command,c", boost::program_options::value<std::string>(),"\tAction type: encrypt | decrypt | checksum.")
+        ("input,i", boost::program_options::value<std::string>(), "\tInput file name to be processed.")
+        ("output,o", boost::program_options::value<std::string>(), "\tOutput file name for results.")
+        ("password,p", boost::program_options::value<std::string>(), "\tPassword for encryption/decryption.");
 }
 
 ProgramOptions::~ProgramOptions() = default;
 
-void ProgramOptions::Parse(int argc, char *argv[]) {
+bool ProgramOptions::ParseAndCheckForExit(int argc, char *argv[]) {
+
+    bool quickExit = true;
 
     namespace po = boost::program_options;
     po::variables_map vm;
@@ -25,12 +27,16 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     po::store(po::parse_command_line(argc, argv, desc_), vm);
     po::notify(vm);
 
-    //Проверка флага HELP (самый высокий приоритет)
-    if (vm.count("help")) {
-        std::cout << desc_ << "\n";
+    if (vm.empty() || vm.count("help")) {
+        std::cout << "********************** Crypto Guard ***************************\n"
+                     " simple utility for encryption/decryption/checksumming files,\n"
+                     " designed by <518k> exclusively for Yandex company (c) in 2026.\n" 
+                     "****************************************************************\n"
+                     << desc_ << "\n";
         //std::print(desc_);
-        return; 
+        return quickExit; 
     }
+    quickExit=false;
 
     if (!vm.count("command")) {
         throw std::runtime_error("Required option '--command' is missing.");
@@ -50,7 +56,7 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
     inputFile_ = vm["input"].as<std::string>();
 
     if (command_ == COMMAND_TYPE::CHECKSUM) {
-        return; 
+        return quickExit; 
     }
 	
     if (!vm.count("output")) {
@@ -62,7 +68,7 @@ void ProgramOptions::Parse(int argc, char *argv[]) {
         throw std::runtime_error("Required option '--password' is missing!");
     }
     password_ = vm["password"].as<std::string>();
- 
+    return quickExit;
 }
 
   // namespace CryptoGuard

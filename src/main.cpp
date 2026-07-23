@@ -1,6 +1,5 @@
 #include "cmd_options.h"
 #include "crypto_guard_ctx.h"
-#include <array>
 #include <iostream>
 #include <fstream>
 #include <print>
@@ -15,19 +14,25 @@ int main(int argc, char *argv[]) {
     
     try {
         using COMMAND_TYPE = CryptoGuard::ProgramOptions::COMMAND_TYPE;
-
-        //Parsing params
-        CryptoGuard::ProgramOptions options;
-        options.Parse(argc, argv);
         std::string password{}; //non empty 
         std::string checksum{};
+        CryptoGuard::ProgramOptions options;
+
+        //Parsing params and exiting if --help or no flags
+        if (options.ParseAndCheckForExit(argc, argv)) return 0;
         
         //if OK, then get resources
         std::fstream inStream, outStream;
         inStream.open(options.GetInputFile(),std::ios::binary | std::ios::in);
+        if (!inStream) {
+            throw std::runtime_error("Failed to open input file.");
+        }
         if (options.GetCommand()==COMMAND_TYPE::ENCRYPT || 
             options.GetCommand()==COMMAND_TYPE::DECRYPT) {
             outStream.open(options.GetOutputFile(),std::ios::binary | std::ios::out);
+            if (!outStream) {
+                throw std::runtime_error("Failed to open output file: path doesn't exist/unsufficient disk or rights.");
+            }
             password=options.GetPassword();
         }
         
@@ -55,10 +60,10 @@ int main(int argc, char *argv[]) {
         }
 
     } catch (const boost::program_options::error& err) {
-        std::print(std::cerr,"Parsing error: {}", err.what());
-        return 2;
+        std::print(std::cerr,"Parsing error: {}\n", err.what());
+        return 1;
     } catch (const std::exception& err) {
-        std::print(std::cerr, "Error: {}\n", err.what());
+        std::print(std::cerr, "{}\n", err.what());
         return 1;
     }
     return 0;

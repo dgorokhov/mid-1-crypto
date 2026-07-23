@@ -1,6 +1,7 @@
 
 #include "crypto_guard_ctx.h"
 #include <openssl/evp.h>
+#include <openssl/err.h>
 #include <iostream> 
 #include <memory> 
 #include <vector> // Определяет методы записи базовых потоков
@@ -49,6 +50,25 @@ void CreateCipherParamsFromPassword(const std::string &password, int encrypt) {
         throw std::runtime_error{"Failed to create a key from password"};
     }
 }
+
+void GetSSLErrorsAndThrow() {
+    
+    std::string allErrors{"\n\tOpenSSL: "};
+    unsigned long errCode;
+    //пока в стеке есть хоть один код ошибки (errCode != 0)
+    while ((errCode = ERR_get_error()) != 0) {
+        char buf[256];
+        ERR_error_string_n(errCode, buf, sizeof(buf));
+        
+        if (!allErrors.empty()) {
+            allErrors += "\n"; 
+        }
+        allErrors += buf;
+    };
+    throw std::runtime_error("OpenSSL error(s):\n" + allErrors);
+}
+
+
 public:
 
      Impl() : outBuf_(BUFFER_SIZE + EVP_MAX_BLOCK_LENGTH), inBuf_(BUFFER_SIZE) {
@@ -62,6 +82,7 @@ public:
 //проедура полагает что потоки открыты.
 void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std::string &password, int encrypt) {
 
+    ERR_clear_error();
     if (!inStream.good()) 
         throw std::runtime_error("Input stream is in a bad state.");
         
@@ -71,11 +92,15 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
     auto ctx = std::unique_ptr
             <EVP_CIPHER_CTX, decltype([](EVP_CIPHER_CTX* p){ EVP_CIPHER_CTX_free(p); })>
             (EVP_CIPHER_CTX_new());
+    if (!ctx) GetSSLErrorsAndThrow();
 
     CreateCipherParamsFromPassword(password, encrypt);
         // Инициализируем cipher
-    EVP_CipherInit_ex(ctx.get(), params_.cipher, nullptr, 
-                            params_.key.data(), params_.iv.data(), params_.encrypt);
+    if (EVP_CipherInit_ex(ctx.get(), params_.cipher, nullptr, 
+                            params_.key.data(), params_.iv.data(), params_.encrypt) != 1) {
+        GetSSLErrorsAndThrow();    
+    }
+
 
     int outLen;
     // ... настройка контекста OpenSSL ...
@@ -86,12 +111,11 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
         if (EVP_CipherUpdate(ctx.get(), outBuf_.data(), &outLen, 
                             inBuf_.data(), static_cast<int>(bytesRead)) != 1) 
                             {
-            throw std::runtime_error("OpenSSL cipher update failed.");
+            GetSSLErrorsAndThrow();    
         }
 
         if (outLen > 0) {
             outStream.write(reinterpret_cast<const char*>(outBuf_.data()), outLen);
-            
             // write erorСРАЗУ ПРОВЕРЯЕМ ЗАПИСЬ: А вдруг на флешке кончилось место прямо сейчас?
             if (!outStream) {
                 throw std::runtime_error("Write error.");
@@ -102,19 +126,19 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
     // Если мы вышли из-за конца файла — inStream.eof() будет true (это норма).
     // Но если флешку выдернули — выставится badbit или failbit БЕЗ флага eof.
     if (inStream.bad() || (inStream.fail() && !inStream.eof())) {
-        throw std::runtime_error("Read error in process! Input media was disconnected or corrupted.");
+        throw std::runtime_error("Read error! Input media was disconnected or corrupted.");
     }
 
-    // 4. Только если всё честно дочиталось, делаем финализацию
+    // 4. Только если всё честно дочиталось:
     if (EVP_CipherFinal_ex(ctx.get(), outBuf_.data(), &outLen) != 1) {
-        throw std::runtime_error("Password is wrong or/and decrypted file is damaged.");
+        GetSSLErrorsAndThrow();
     }
 
     if (outLen > 0) {
         outStream.write(reinterpret_cast<const char*>(outBuf_.data()), outLen);
     }
 
-    // for reuse
+    // for reuse stremas
     inStream.clear();                 //  eofbit=0
     inStream.seekg(0, std::ios::beg); 
     outStream.clear();                  //all flags\=good
@@ -122,6 +146,7 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
 
 std::string GetChecksum(std::iostream &inStream) {
     
+    ERR_clear_error();
     if (!inStream) 
        throw std::runtime_error("Input stream is in bad state.");
     
@@ -132,20 +157,19 @@ std::string GetChecksum(std::iostream &inStream) {
          <EVP_MD_CTX, decltype([](EVP_MD_CTX* p){ EVP_MD_CTX_free( p);})>
          (EVP_MD_CTX_new());
 
-    if (!ctx) {
-        throw std::runtime_error("OpenSSL context initialization error.");
-    }
-
+    if (!ctx) GetSSLErrorsAndThrow();    
+    
     if (EVP_DigestInit_ex(ctx.get(), shaparams_.md, nullptr) != 1) {
-        throw std::runtime_error("OpenSSL digest initialization failed.");
+         GetSSLErrorsAndThrow();    
     }
 
-    while (inStream.read(reinterpret_cast<char*>(inBuf_.data()), BUFFER_SIZE) || inStream.gcount() > 0) {
+    while (inStream.read(reinterpret_cast<char*>(inBuf_.data()), BUFFER_SIZE) || 
+           inStream.gcount() > 0) {
         std::streamsize bytesRead = inStream.gcount();
 
         // Скармливаем очередную порцию байт в хэш-машину
         if (EVP_DigestUpdate(ctx.get(), inBuf_.data(), static_cast<int>(bytesRead)) != 1) {
-            throw std::runtime_error("OpenSSL digest update failed");
+             GetSSLErrorsAndThrow();    
         }
     }
     if (inStream.bad() || (inStream.fail() && !inStream.eof())) {
@@ -153,7 +177,7 @@ std::string GetChecksum(std::iostream &inStream) {
     }
     unsigned int hashLen = 0;
     if (EVP_DigestFinal_ex(ctx.get(), shaparams_.hash.data(), &hashLen) != 1) {
-        throw std::runtime_error("OpenSSL digest finalization failed");
+         GetSSLErrorsAndThrow();    
     }
 
     std::string hexHash;
@@ -161,10 +185,8 @@ std::string GetChecksum(std::iostream &inStream) {
         for (size_t i = 0; i < shaparams_.DIGEST_SIZE; ++i) {
         hexHash += std::format("{:02x}", shaparams_.hash[i]);
     };
-    
     inStream.clear();
     inStream.seekg(0, std::ios::beg);
-
     return hexHash;
 }
 

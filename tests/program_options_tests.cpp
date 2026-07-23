@@ -15,7 +15,7 @@ protected:
             argv.push_back(const_cast<char*>(arg.data()));
         }
 
-        options.Parse(static_cast<int>(argv.size()), argv.data());
+        options.ParseAndCheckForExit(static_cast<int>(argv.size()), argv.data());
     }
 };
 
