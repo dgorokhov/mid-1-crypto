@@ -11,6 +11,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 # Ищем необходимые библиотеки
+find_package(jemalloc REQUIRED)
 find_package(OpenSSL REQUIRED)
 find_package(Boost REQUIRED COMPONENTS program_options)
 find_package(GTest REQUIRED)
@@ -29,7 +30,7 @@ target_include_directories(${PROJECT_NAME}_imp PUBLIC
     ${OPENSSL_INCLUDE_DIR}
     ${Boost_INCLUDE_DIRS}
 )
-target_link_libraries(${PROJECT_NAME}_imp PRIVATE ${OPENSSL_LIBRARIES} ${Boost_LIBRARIES})
+target_link_libraries(${PROJECT_NAME}_imp PRIVATE ${OPENSSL_LIBRARIES} ${Boost_LIBRARIES} jemalloc::jemalloc)
 
 # Создаём исполняемый таргет и линкуем к нему статическую библиотеку
 add_executable(${PROJECT_NAME} "${CMAKE_SOURCE_DIR}/src/main.cpp")
@@ -48,7 +49,8 @@ target_link_libraries(unit_tests
     PRIVATE
         ${PROJECT_NAME}_imp
         GTest::GTest
-        GTest::Main)
+        GTest::Main
+        jemalloc::jemalloc)
 
 # Включаем тестирование
 enable_testing()
