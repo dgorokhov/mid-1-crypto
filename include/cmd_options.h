@@ -4,7 +4,7 @@
 #include <string>
 #include <unordered_map>
 
-using namespace boost::program_options;
+//using namespace boost::program_options;
 
 namespace CryptoGuard {
 
@@ -22,7 +22,7 @@ public:
 
     enum class OPTION_TYPE { HELP, INPUT, OUTPUT, COMMAND, PASSWORD };
 
-    void Parse(int argc, char *argv[]);
+    bool ParseAndCheckForExit(int argc, char *argv[]);
 
     COMMAND_TYPE GetCommand() const { return command_; }
     std::string GetInputFile() const { return inputFile_; }
