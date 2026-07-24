@@ -4,8 +4,6 @@
 #include <string>
 #include <unordered_map>
 
-//using namespace boost::program_options;
-
 namespace CryptoGuard {
 
 class ProgramOptions {
