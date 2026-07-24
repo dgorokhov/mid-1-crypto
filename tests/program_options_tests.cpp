@@ -44,27 +44,18 @@ TEST_F(ProgramOptionsTest, testChecksum) {
     EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
     EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::CHECKSUM);
 };
-/*
-TEST_F(ProgramOptionsTest, testInpOutpfiles) {
-    ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt","--output", 
-        "outfile.txt", "--command", "encrypt", "password","ksd67l_df8@SDss"});
-    EXPECT_EQ(options.GetOutputFile(), "outfile.txt");
-    EXPECT_EQ(options.GetInputFile(), "inputfile.txt");
-    EXPECT_EQ(options.GetPassword(), "ksd67l_df8@SDss");
-    EXPECT_EQ(options.GetCommand(), CryptoGuard::ProgramOptions::COMMAND_TYPE::ENCRYPT);
-};
-*/
+
 // 4
 TEST_F(ProgramOptionsTest, testHelp) {
 
-    std::stringstream buffer;                  // Переменная, куда запишется вывод
+    std::stringstream buffer;                    // Переменная, куда запишется вывод
     std::streambuf* oldCout = std::cout.rdbuf(); // Сохраняем указатель на реальный экран
-    std::cout.rdbuf(buffer.rdbuf());            // Перенаправляем std::cout в наш буфер
-    // 3. Вызываем тестируемый метод (теперь std::cout пишет в buffer)
+    std::cout.rdbuf(buffer.rdbuf());         // Перенаправляем std::cout в наш буфер
+    //Вызываем тестируемый метод (теперь std::cout пишет в buffer)
     ExecuteParse({"./CryptoGuard", "--help"});
-    // 4. ВОЗВРАЩАЕМ ВСЁ КАК БЫЛО (Обязательно! Иначе GTest не сможет печатать отчеты)
+    //ВОЗВРАЩАЕМ ВСЁ КАК БЫЛО (Обязательно! Иначе GTest не сможет печатать отчеты)
     std::cout.rdbuf(oldCout);
-    // 5. ПРОВЕРКА: Получаем строку и ищем в ней ключевые слова справки
+    //ПРОВЕРКА: Получаем строку и ищем в ней ключевые слова справки
     std::string output = buffer.str();
     EXPECT_FALSE(output.empty());
     EXPECT_NE(output.find("--command"), std::string::npos);
@@ -73,13 +64,13 @@ TEST_F(ProgramOptionsTest, testHelp) {
 
 //Exceptions
 // 5
-TEST_F(ProgramOptionsTest, testExcept1) {
-    EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--incct", "inputfile.txt","--output", 
+TEST_F(ProgramOptionsTest, wrongOptionThrows) {
+    EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--wrong_opt", "inputfile.txt","--output", 
         "outfile.txt", "--command", "encrypt", "password","ksd67l_df8@SDss"}),
         boost::program_options::error);
     };
 // 6
-TEST_F(ProgramOptionsTest, testExcept2) {    
+TEST_F(ProgramOptionsTest, optionsRepeatedThrows) {    
     EXPECT_THROW(ExecuteParse({"./CryptoGuard", "--input", "inputfile.txt","--input", 
         "outfile.txt", "--command", "encrypt", "password"}),
         boost::program_options::error);

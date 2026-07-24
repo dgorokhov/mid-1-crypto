@@ -8,10 +8,10 @@ ProgramOptions::ProgramOptions() : desc_("Allowed options:") {
 
     desc_.add_options()
         ("help,h", "Lists available options.")
-        ("command,c", boost::program_options::value<std::string>(),"\tAction type: encrypt | decrypt | checksum.")
+        ("command,c", boost::program_options::value<std::string>(),"\tAction type: 'encrypt' | 'decrypt' | 'checksum'.")
         ("input,i", boost::program_options::value<std::string>(), "\tInput file name to be processed.")
-        ("output,o", boost::program_options::value<std::string>(), "\tOutput file name for results.")
-        ("password,p", boost::program_options::value<std::string>(), "\tPassword for encryption/decryption.");
+        ("output,o", boost::program_options::value<std::string>(), "\tOutput file name to be processed.")
+        ("password,p", boost::program_options::value<std::string>(), "\tPassword (for 'encrypt'/'decrypt' only).");
 }
 
 ProgramOptions::~ProgramOptions() = default;
@@ -28,12 +28,12 @@ bool ProgramOptions::ParseAndCheckForExit(int argc, char *argv[]) {
     po::notify(vm);
 
     if (vm.empty() || vm.count("help")) {
-        std::cout << "********************** Crypto Guard ***************************\n"
+        std::cout << "................................................................\n"
+                     "...................... Crypto Guard ............................\n"
                      " simple utility for encryption/decryption/checksumming files,\n"
                      " designed by <518k> exclusively for Yandex company (c) in 2026.\n" 
-                     "****************************************************************\n"
+                     "................................................................\n"
                      << desc_ << "\n";
-        //std::print(desc_);
         return quickExit; 
     }
     quickExit=false;

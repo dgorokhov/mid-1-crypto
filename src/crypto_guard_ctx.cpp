@@ -20,9 +20,9 @@ namespace CryptoGuard {
     };
 
     struct Sha256Params {
-        static const size_t DIGEST_SIZE = 32;       // SHA-256 output size (256 bits = 32 bytes)
+        static const size_t DIGEST_SIZE = 32;       // SHA-256 output size in bits
         const EVP_MD* md = EVP_sha256();            // Message Digest algorithm pointer
-        std::array<unsigned char, DIGEST_SIZE> hash; // Buffer to store the final computed hash bytes
+        std::array<unsigned char, DIGEST_SIZE> hash; // Buffer to store the final computed hash
     };
 
 // namespace CryptoGuard
@@ -53,7 +53,7 @@ void CreateCipherParamsFromPassword(const std::string &password, int encrypt) {
 
 void GetSSLErrorsAndThrow() {
     
-    std::string allErrors{"\n\tOpenSSL: "};
+    std::string allErrors{};
     unsigned long errCode;
     //пока в стеке есть хоть один код ошибки (errCode != 0)
     while ((errCode = ERR_get_error()) != 0) {
@@ -65,7 +65,7 @@ void GetSSLErrorsAndThrow() {
         }
         allErrors += buf;
     };
-    throw std::runtime_error("OpenSSL error(s):\n" + allErrors);
+    throw std::runtime_error("OpenSSL error(s): " + allErrors);
 }
 
 
@@ -95,7 +95,7 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
     if (!ctx) GetSSLErrorsAndThrow();
 
     CreateCipherParamsFromPassword(password, encrypt);
-        // Инициализируем cipher
+   // Инициализируем cipher
     if (EVP_CipherInit_ex(ctx.get(), params_.cipher, nullptr, 
                             params_.key.data(), params_.iv.data(), params_.encrypt) != 1) {
         GetSSLErrorsAndThrow();    
@@ -105,12 +105,12 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
     int outLen;
     // ... настройка контекста OpenSSL ...
     // 2. Основной цикл обработки
-    while (inStream.read(reinterpret_cast<char*>(inBuf_.data()), BUFFER_SIZE) || inStream.gcount() > 0) {
+    while (inStream.read(reinterpret_cast<char*>(inBuf_.data()), BUFFER_SIZE) ||
+           inStream.gcount() > 0) {
         std::streamsize bytesRead = inStream.gcount();
 
         if (EVP_CipherUpdate(ctx.get(), outBuf_.data(), &outLen, 
-                            inBuf_.data(), static_cast<int>(bytesRead)) != 1) 
-                            {
+                            inBuf_.data(), static_cast<int>(bytesRead)) != 1) {
             GetSSLErrorsAndThrow();    
         }
 
@@ -122,9 +122,9 @@ void ProcessStream(std::iostream &inStream, std::iostream &outStream, const std:
             }
         }
     }
-    // 3. ПРОВЕРКА ПОСЛЕ ЦИКЛА: Почему мы вышли из while?
-    // Если мы вышли из-за конца файла — inStream.eof() будет true (это норма).
-    // Но если флешку выдернули — выставится badbit или failbit БЕЗ флага eof.
+    // Почему вышли из while
+    // Если из-за конца файла — inStream.eof()=true
+    // если флешку выдернули — badbit=1 или failbit=1 БЕЗ флага eof.
     if (inStream.bad() || (inStream.fail() && !inStream.eof())) {
         throw std::runtime_error("Read error! Input media was disconnected or corrupted.");
     }
@@ -149,9 +149,6 @@ std::string GetChecksum(std::iostream &inStream) {
     ERR_clear_error();
     if (!inStream) 
        throw std::runtime_error("Input stream is in bad state.");
-    
-    // 2. Инициализируем УМНЫЙ УКАЗАТЕЛЬ для контекста хэширования OpenSSL
-    //std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(VP_MD_CTX_new(),&EVP_MD_CTX_free);
    
     auto ctx = std::unique_ptr
          <EVP_MD_CTX, decltype([](EVP_MD_CTX* p){ EVP_MD_CTX_free( p);})>
